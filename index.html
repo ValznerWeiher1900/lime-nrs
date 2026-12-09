@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>LIME – NRS & Zeiten</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LIME NRS">
+<meta name="theme-color" content="#1f2328">
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#fff; --ink:#1f2328; --muted:#6b7078; --line:#dcd9d2;
+    --accent:#2f6f5e; --accent-soft:#e3efe9; --warn:#b5462f; --warn-soft:#f8e6e1;
+    --next:#c98a1b; --next-soft:#fbf1dc;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--ink);font-size:17px}
+  header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 16px;
+         display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+  header h1{font-size:17px;margin:0 8px 0 0;font-weight:600;letter-spacing:.3px}
+  header label{font-size:13px;opacity:.8;margin-right:4px}
+  header input,header select{font-size:16px;padding:6px 8px;border-radius:6px;border:0;min-width:0}
+  #pid{width:120px} #ini{width:64px}
+  .roles{display:flex;border-radius:7px;overflow:hidden}
+  .roles button{border:0;padding:7px 12px;font-size:15px;background:#454b52;color:#fff}
+  .roles button.on{background:var(--accent)}
+  nav{display:flex;gap:6px;padding:10px 16px 0}
+  nav button{flex:1;padding:12px;font-size:17px;border:1px solid var(--line);border-bottom:0;
+             background:#ebe9e3;border-radius:10px 10px 0 0;color:var(--ink)}
+  nav button.on{background:var(--card);font-weight:600}
+  main{background:var(--card);margin:0 16px 16px;border:1px solid var(--line);border-radius:0 0 12px 12px;padding:16px}
+  .hidden{display:none!important}
+  .vasgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+  .vas{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .vas.done{border-color:var(--accent);background:var(--accent-soft)}
+  .vas h3{margin:0 0 4px;font-size:17px;display:flex;justify-content:space-between;align-items:baseline}
+  .vas h3 small{font-weight:400;color:var(--muted);font-size:13px}
+  .meta{font-size:13px;color:var(--muted);margin-bottom:8px;min-height:17px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line)}
+  .row:first-of-type{border-top:0}
+  .row span{font-size:15px;line-height:1.25}
+  .row span em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+  .row input{width:78px;font-size:22px;text-align:center;padding:6px;border:1px solid var(--line);border-radius:8px}
+  .row input.bad{border-color:var(--warn);background:var(--warn-soft)}
+  .yn button{font-size:15px;padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:6px}
+  .yn button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn{font-size:16px;padding:10px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff}
+  .btn.light{background:#fff;color:var(--accent)}
+  .btn.danger{border-color:var(--warn);background:#fff;color:var(--warn)}
+  .drink{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin-bottom:18px}
+  .drink div{display:flex;flex-direction:column;gap:6px}
+  .drink label{font-size:13px;color:var(--muted)}
+  .drink input[type=time]{font-size:22px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:20px}
+  th{font-size:13px;text-align:left;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:10px 8px;border-bottom:1px solid var(--line)}
+  td.big{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+  tr.next{background:var(--next-soft)} tr.next td:first-child{border-left:5px solid var(--next)}
+  tr.ok td{color:var(--muted)} tr.ok td.big{color:var(--accent)}
+  .dev{font-size:15px}
+  .dev.late{color:var(--warn)}
+  .banner{padding:10px 14px;border-radius:8px;background:var(--next-soft);margin-bottom:14px;font-size:16px}
+  .banner.plan{background:#eef0f3}
+  .exp{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 18px}
+  .note{font-size:14px;color:var(--muted);line-height:1.45}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
+         padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none}
+  #toast.show{opacity:1}
+  #storeWarn{background:var(--warn);color:#fff;padding:8px 16px;font-size:15px}
+  ul.sess{padding-left:18px} ul.sess li{margin:6px 0}
+  .who{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin:4px 0 2px}
+  .wr{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .wr button{border:0;padding:6px 12px;font-size:15px;background:#fff}
+  .wr button.on{background:var(--accent);color:#fff}
+  .wini{width:64px;font-size:15px;padding:5px;border:1px solid var(--line);border-radius:6px;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div id="storeWarn" class="hidden">Achtung: Der Browser kann gerade nicht speichern. Bitte Daten sofort exportieren und Papierbogen nutzen.</div>
+<header>
+  <h1>LIME · Modul B</h1><span id="offl" style="font-size:12px;opacity:.7"></span>
+  <div><label for="pid">Proband</label><input id="pid" placeholder="LM-001" autocomplete="off"></div>
+  <div><label for="visit">Visite</label>
+    <select id="visit"><option value="V2">V2</option><option value="V3">V3</option></select></div>
+  <div class="roles" id="roles">
+    <button data-role="SÄ">Studienärztin</button>
+    <button data-role="PSC">Person Scannercomputer</button>
+  </div>
+  <div><label for="ini">Initialen</label><input id="ini" maxlength="4" placeholder="EF" autocomplete="off"></div>
+</header>
+
+<nav>
+  <button data-tab="vas" class="on">NRS-Abfragen</button>
+  <button data-tab="zeiten">Getränk & Blutentnahmen</button>
+  <button data-tab="export">Export</button>
+</nav>
+
+<main>
+  <section id="tab-vas"><div class="vasgrid" id="vasgrid"></div></section>
+
+  <section id="tab-zeiten" class="hidden">
+    <div class="drink">
+      <div><label>Start Getränk</label><input type="time" id="dStart"><button class="btn light" data-now="dStart">Jetzt</button></div>
+      <div><label>Ende Getränk</label><input type="time" id="dEnd"><button class="btn" data-now="dEnd">Jetzt</button></div>
+      <div class="note" id="drinkDur"></div>
+    </div>
+    <div id="beBanner" class="banner plan"></div>
+    <table>
+      <thead><tr><th>Blutentnahme</th><th>Soll</th><th>Erfolgt um</th><th>Abweichung</th><th></th></tr></thead>
+      <tbody id="beBody"></tbody>
+    </table>
+    <p class="exp"><button class="btn light" id="shareTimes">Zeiten als Text teilen</button></p>
+  </section>
+
+  <section id="tab-export" class="hidden">
+    <h3 style="margin-top:0">Aktuelle Sitzung</h3>
+    <div class="exp">
+      <button class="btn" id="expVas">NRS als CSV</button>
+      <button class="btn" id="expTimes">Zeiten als CSV</button>
+    </div>
+    <h3>Alle Sitzungen auf diesem iPad</h3>
+    <ul class="sess" id="sessList"></ul>
+    <div class="exp">
+      <button class="btn light" id="expAll">Komplett-Backup (JSON)</button>
+    </div>
+    <p class="note">CSV-Dateien sind mit Semikolon getrennt (öffnen direkt in deutschem Excel; in R: <code>read.csv2()</code>).
+      Die Daten bleiben auf dem iPad gespeichert, bis du eine Sitzung hier löschst. Erst löschen, wenn die Dateien sicher auf dem Server liegen.</p>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var KEY = "lime_vas_v1";
+var ITEMS = [
+  {k:"wohl",   t:"Subjektives Wohlbefinden", a:"0 = schlecht … 100 = sehr gut"},
+  {k:"stress", t:"Gestresst",                a:"0 = gar nicht … 100 = sehr stark"},
+  {k:"angst",  t:"Ängstlich",                a:"0 = gar nicht … 100 = sehr stark"},
+  {k:"hunger", t:"Hungrig",                  a:"0 = gar nicht … 100 = sehr stark"},
+  {k:"durst",  t:"Durstig",                  a:"0 = gar nicht … 100 = sehr stark"}
+];
+var VAS_PLAN = {1:"ca. 09.05",2:"09.50",3:"nach BE nüchtern",4:"nach BE 5'",5:"nach BE 35'",6:"nach BE 65'",7:"nach BE 100'",8:"nach BE 145'"};
+var BES = [
+  {k:"n",   name:"BE nüchtern", off:null},
+  {k:"5",   name:"BE 5'",   off:5},
+  {k:"35",  name:"BE 35'",  off:35},
+  {k:"65",  name:"BE 65'",  off:65},
+  {k:"100", name:"BE 100'", off:100},
+  {k:"145", name:"BE 145'", off:145}
+];
+var PLAN_END = "10:05";
+
+/* ---------- Speicher ---------- */
+var db = {sessions:{}, role:"", ini:"", last:""};
+function load(){ try{ var s = localStorage.getItem(KEY); if(s) db = JSON.parse(s); }catch(e){ warnStore(); } db.sessions = db.sessions || {}; }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ warnStore(); } }
+function warnStore(){ document.getElementById("storeWarn").classList.remove("hidden"); }
+
+function nowHM(){ var d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
+function nowISO(){ var d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds()); }
+function pad(n){ return (n<10?"0":"")+n; }
+function toMin(hm){ if(!hm) return null; var p=hm.split(":"); return (+p[0])*60+(+p[1]); }
+function toHM(m){ m=((m%1440)+1440)%1440; return pad(Math.floor(m/60))+":"+pad(m%60); }
+function dot(hm){ return hm ? hm.replace(":",".") : "–"; }
+
+function sessKey(){ var id=pidEl.value.trim().toUpperCase(); return id ? id+"_"+visitEl.value : ""; }
+function sess(create){
+  var k = sessKey(); if(!k) return null;
+  if(!db.sessions[k] && create){
+    db.sessions[k] = {id:pidEl.value.trim().toUpperCase(), visit:visitEl.value, created:nowISO(), vas:{}, drink:{}, be:{}};
+  }
+  return db.sessions[k] || null;
+}
+function who(){ return {role:db.role||"", ini:(iniEl.value||"").trim().toUpperCase()}; }
+function needWho(){
+  if(!sessKey()){ toast("Bitte zuerst Probanden-ID eintragen"); pidEl.focus(); return false; }
+  if(!db.role){ toast("Bitte Rolle wählen (Studienärztin / Scannercomputer)"); return false; }
+  return true;
+}
+
+/* ---------- Kopfzeile ---------- */
+var pidEl=document.getElementById("pid"), visitEl=document.getElementById("visit"), iniEl=document.getElementById("ini");
+function setRoleButtons(){ Array.prototype.forEach.call(document.querySelectorAll("#roles button"), function(b){ b.classList.toggle("on", b.dataset.role===db.role); }); }
+document.getElementById("roles").addEventListener("click", function(e){
+  var r=e.target.dataset.role; if(!r) return; db.role=r; save(); setRoleButtons();
+});
+iniEl.addEventListener("input", function(){ db.ini=iniEl.value; save(); });
+pidEl.addEventListener("change", function(){ db.last=sessKey(); save(); renderAll(); });
+visitEl.addEventListener("change", function(){ db.last=sessKey(); save(); renderAll(); });
+
+/* ---------- Tabs ---------- */
+document.querySelector("nav").addEventListener("click", function(e){
+  var t=e.target.dataset.tab; if(!t) return;
+  Array.prototype.forEach.call(document.querySelectorAll("nav button"), function(b){ b.classList.toggle("on", b.dataset.tab===t); });
+  ["vas","zeiten","export"].forEach(function(n){ document.getElementById("tab-"+n).classList.toggle("hidden", n!==t); });
+  if(t==="export") renderSessions();
+  if(t==="zeiten") renderBE();
+});
+
+/* ---------- VAS ---------- */
+var grid=document.getElementById("vasgrid");
+function buildVAS(){
+  var h="";
+  for(var n=1;n<=8;n++){
+    h+='<div class="vas" id="vas'+n+'"><h3>NRS '+n+' <small>'+VAS_PLAN[n]+'</small></h3>'+
+      '<div class="who">Erhoben von: <span class="wr" data-n="'+n+'"><button data-r="SÄ">SÄ</button><button data-r="PSC">PSC</button></span>'+
+      '<input class="wini" data-n="'+n+'" maxlength="4" placeholder="Init." autocomplete="off"></div>'+
+      '<div class="meta" id="meta'+n+'"></div>';
+    if(n===1){
+      h+='<div class="row"><span>Heute außergewöhnlicher Stress?</span><span class="yn" data-n="1">'+
+         '<button data-v="ja">Ja</button> <button data-v="nein">Nein</button></span></div>';
+    }
+    ITEMS.forEach(function(it){
+      h+='<div class="row"><span>'+it.t+'<em>'+it.a+'</em></span>'+
+         '<input inputmode="numeric" pattern="[0-9]*" maxlength="3" data-n="'+n+'" data-k="'+it.k+'"></div>';
+    });
+    h+='</div>';
+  }
+  grid.innerHTML=h;
+}
+grid.addEventListener("input", function(e){
+  var el=e.target; if(el.tagName!=="INPUT") return;
+  if(el.classList.contains("wini")){
+    if(!sessKey()){ toast("Bitte zuerst Probanden-ID eintragen"); el.value=""; return; }
+    var sw=sess(true), rw=sw.vas[el.dataset.n]=sw.vas[el.dataset.n]||{items:{}};
+    rw.ini=el.value.trim().toUpperCase(); save(); renderMeta(el.dataset.n); return;
+  }
+  var v=el.value.replace(/[^0-9]/g,""); if(v!==el.value) el.value=v;
+  var ok = v==="" || (+v>=0 && +v<=100);
+  el.classList.toggle("bad", !ok);
+  if(!ok) return;
+  if(!needWho()){ el.value=""; return; }
+  var s=sess(true), n=el.dataset.n, k=el.dataset.k;
+  var rec = s.vas[n] = s.vas[n] || {items:{}};
+  if(v===""){ delete rec.items[k]; } else { rec.items[k]=+v; }
+  stamp(rec); save(); renderMeta(n);
+});
+grid.addEventListener("click", function(e){
+  var b=e.target;
+  if(b.dataset.r){
+    if(!sessKey()){ toast("Bitte zuerst Probanden-ID eintragen"); return; }
+    var nn=b.parentNode.dataset.n, sr=sess(true), rr=sr.vas[nn]=sr.vas[nn]||{items:{}};
+    rr.role=b.dataset.r; save(); renderVAS(); return;
+  }
+  if(!b.dataset.v) return;
+  if(!needWho()) return;
+  var s=sess(true); var rec=s.vas[1]=s.vas[1]||{items:{}};
+  rec.stress_heute=b.dataset.v; stamp(rec); save(); renderVAS();
+});
+function stamp(rec){
+  var w=who();
+  if(!rec.first){ rec.first=nowISO(); }
+  rec.last=nowISO();
+  if(!rec.role) rec.role=w.role;
+  if(!rec.ini) rec.ini=w.ini;
+}
+function renderMeta(n){
+  var s=sess(false), rec=s&&s.vas[n], m=document.getElementById("meta"+n), box=document.getElementById("vas"+n);
+  var cnt = rec ? Object.keys(rec.items).length : 0;
+  box.classList.toggle("done", cnt===5);
+  m.textContent = (rec&&rec.first) ? ("erfasst "+rec.first.slice(11,16)+" Uhr · "+cnt+"/5") : "";
+}
+function renderVAS(){
+  var s=sess(false);
+  Array.prototype.forEach.call(grid.querySelectorAll("input"), function(el){
+    var rec=s&&s.vas[el.dataset.n]; var v=rec&&rec.items[el.dataset.k];
+    el.value = (v===undefined||v===null) ? "" : v; el.classList.remove("bad");
+  });
+  var r1=s&&s.vas[1];
+  Array.prototype.forEach.call(grid.querySelectorAll(".yn button"), function(b){ b.classList.toggle("on", !!(r1&&r1.stress_heute===b.dataset.v)); });
+  Array.prototype.forEach.call(grid.querySelectorAll(".wr"), function(sp){
+    var rec=s&&s.vas[sp.dataset.n];
+    Array.prototype.forEach.call(sp.querySelectorAll("button"), function(b){ b.classList.toggle("on", !!(rec&&rec.role===b.dataset.r)); });
+  });
+  Array.prototype.forEach.call(grid.querySelectorAll(".wini"), function(el){
+    var rec=s&&s.vas[el.dataset.n]; el.value=(rec&&rec.ini)||"";
+  });
+  for(var n=1;n<=8;n++) renderMeta(n);
+}
+
+/* ---------- Getränk & BE ---------- */
+var dStart=document.getElementById("dStart"), dEnd=document.getElementById("dEnd");
+document.querySelector(".drink").addEventListener("click", function(e){
+  var id=e.target.dataset.now; if(!id) return;
+  if(!needWho()) return;
+  document.getElementById(id).value=nowHM(); drinkChanged();
+});
+dStart.addEventListener("change", drinkChanged); dEnd.addEventListener("change", drinkChanged);
+function drinkChanged(){
+  if(!needWho()) return;
+  var s=sess(true), w=who();
+  s.drink={start:dStart.value, end:dEnd.value, role:w.role, ini:w.ini, logged:nowISO()};
+  save(); renderBE();
+}
+document.getElementById("beBody").addEventListener("click", function(e){
+  var k=e.target.dataset.be; if(!k) return;
+  if(!needWho()) return;
+  var s=sess(true), w=who();
+  if(e.target.dataset.act==="undo"){ delete s.be[k]; }
+  else { s.be[k]={real:nowHM(), role:w.role, ini:w.ini, logged:nowISO()}; }
+  save(); renderBE();
+});
+document.getElementById("beBody").addEventListener("change", function(e){
+  var k=e.target.dataset.edit; if(!k) return;
+  if(!needWho()) return;
+  var s=sess(true), w=who();
+  if(e.target.value){ s.be[k]={real:e.target.value, role:w.role, ini:w.ini, logged:nowISO(), edited:true}; } else { delete s.be[k]; }
+  save(); renderBE();
+});
+function beRows(s){
+  var end = s&&s.drink&&s.drink.end, base = end||PLAN_END;
+  return BES.map(function(b){
+    var soll = b.off===null ? null : toHM(toMin(base)+b.off);
+    var real = s&&s.be[b.k]&&s.be[b.k].real || "";
+    var dev = (soll&&real) ? toMin(real)-toMin(soll) : null;
+    return {k:b.k, name:b.name, soll:soll, real:real, dev:dev};
+  });
+}
+function renderBE(){
+  var s=sess(false);
+  dStart.value = s&&s.drink&&s.drink.start || "";
+  dEnd.value   = s&&s.drink&&s.drink.end || "";
+  var dd=document.getElementById("drinkDur");
+  if(dStart.value&&dEnd.value){
+    var dur=toMin(dEnd.value)-toMin(dStart.value);
+    dd.innerHTML="Trinkdauer: <b>"+dur+" min</b>"+(dur>5?' <span style="color:var(--warn)">(länger als 5 min)</span>':"");
+  } else dd.textContent="";
+  var rows=beRows(s), nextIdx=-1;
+  for(var i=0;i<rows.length;i++){ if(!rows[i].real && rows[i].soll){ nextIdx=i; break; } }
+  var h="";
+  rows.forEach(function(r,i){
+    var cls = r.real ? "ok" : (i===nextIdx?"next":"");
+    var dev = r.dev===null ? "" : '<span class="dev'+(Math.abs(r.dev)>2?" late":"")+'">'+(r.dev>0?"+":"")+r.dev+" min</span>";
+    h+='<tr class="'+cls+'"><td>'+r.name+'</td><td class="big">'+(r.soll?dot(r.soll):"–")+'</td>'+
+       '<td><input type="time" data-edit="'+r.k+'" value="'+r.real+'" style="font-size:18px;padding:4px;border:1px solid var(--line);border-radius:6px"></td>'+
+       '<td>'+dev+'</td><td>'+(r.real
+          ? '<button class="btn danger" data-be="'+r.k+'" data-act="undo">↺</button>'
+          : '<button class="btn" data-be="'+r.k+'">Erfolgt jetzt</button>')+'</td></tr>';
+  });
+  document.getElementById("beBody").innerHTML=h;
+  var ban=document.getElementById("beBanner");
+  if(!(s&&s.drink&&s.drink.end)){
+    ban.className="banner plan";
+    ban.textContent="Noch kein Getränke-Ende eingetragen – angezeigt sind die geplanten Zeiten (Ende "+dot(PLAN_END)+" Uhr).";
+  } else if(nextIdx>=0){
+    var diff=toMin(rows[nextIdx].soll)-toMin(nowHM());
+    ban.className="banner";
+    ban.innerHTML="Nächste: <b>"+rows[nextIdx].name+" um "+dot(rows[nextIdx].soll)+" Uhr</b> ("+(diff>=0?"in "+diff+" min":"seit "+(-diff)+" min fällig")+")";
+  } else { ban.className="banner plan"; ban.textContent="Alle Blutentnahmen eingetragen."; }
+}
+setInterval(function(){ if(!document.getElementById("tab-zeiten").classList.contains("hidden")) renderBE(); }, 30000);
+
+document.getElementById("shareTimes").addEventListener("click", function(){
+  var s=sess(false); if(!s){ toast("Keine Sitzung"); return; }
+  var t="LIME "+s.id+" "+s.visit+"\nGetränk: "+dot(s.drink.start)+"–"+dot(s.drink.end)+" Uhr\n";
+  beRows(s).forEach(function(r){ if(r.soll) t+=r.name+": "+dot(r.soll)+" Uhr"+(r.real?" (erfolgt "+dot(r.real)+")":"")+"\n"; });
+  if(navigator.share){ navigator.share({text:t}).catch(function(){}); }
+  else { copyText(t); }
+});
+function copyText(t){ try{ navigator.clipboard.writeText(t); toast("In Zwischenablage kopiert"); }catch(e){ alert(t); } }
+
+/* ---------- Export ---------- */
+function csv(rows){
+  return "﻿"+rows.map(function(r){ return r.map(function(c){
+    c = (c===undefined||c===null) ? "" : String(c);
+    return /[;"\n]/.test(c) ? '"'+c.replace(/"/g,'""')+'"' : c; }).join(";"); }).join("\r\n");
+}
+function vasCSV(s){
+  var rows=[["proband","visite","nrs","item","wert","erfasst_erstmals","zuletzt_geaendert","rolle","initialen"]];
+  for(var n=1;n<=8;n++){
+    var r=s.vas[n]; if(!r) continue;
+    if(n===1 && r.stress_heute) rows.push([s.id,s.visit,1,"stress_heute",r.stress_heute,r.first,r.last,r.role,r.ini]);
+    ITEMS.forEach(function(it){ if(r.items[it.k]!==undefined) rows.push([s.id,s.visit,n,it.k,r.items[it.k],r.first,r.last,r.role,r.ini]); });
+  }
+  return csv(rows);
+}
+function timesCSV(s){
+  var rows=[["proband","visite","ereignis","soll","ist","abweichung_min","rolle","initialen","protokolliert"]];
+  var d=s.drink||{};
+  rows.push([s.id,s.visit,"getraenk_start","",d.start,"",d.role,d.ini,d.logged]);
+  rows.push([s.id,s.visit,"getraenk_ende","",d.end,"",d.role,d.ini,d.logged]);
+  beRows(s).forEach(function(r){ var b=s.be[r.k]||{};
+    rows.push([s.id,s.visit,"BE_"+r.k,r.soll||"",r.real,r.dev===null?"":r.dev,b.role,b.ini,b.logged]); });
+  return csv(rows);
+}
+function giveFile(name, content, type){
+  var blob=new Blob([content],{type:type});
+  try{
+    var f=new File([blob],name,{type:type});
+    if(navigator.canShare && navigator.canShare({files:[f]})){
+      navigator.share({files:[f], title:name}).catch(function(){});
+      return;
+    }
+  }catch(e){}
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function stampName(){ var d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()); }
+document.getElementById("expVas").addEventListener("click", function(){
+  var s=sess(false); if(!s){ toast("Keine Daten für diese Sitzung"); return; }
+  giveFile(s.id+"_"+s.visit+"_NRS_"+stampName()+".csv", vasCSV(s), "text/csv");
+});
+document.getElementById("expTimes").addEventListener("click", function(){
+  var s=sess(false); if(!s){ toast("Keine Daten für diese Sitzung"); return; }
+  giveFile(s.id+"_"+s.visit+"_Zeiten_"+stampName()+".csv", timesCSV(s), "text/csv");
+});
+document.getElementById("expAll").addEventListener("click", function(){
+  giveFile("LIME_iPad_Backup_"+stampName()+".json", JSON.stringify(db,null,1), "application/json");
+});
+function renderSessions(){
+  var ul=document.getElementById("sessList"), keys=Object.keys(db.sessions).sort();
+  if(!keys.length){ ul.innerHTML="<li class='note'>Noch keine Sitzungen.</li>"; return; }
+  ul.innerHTML=keys.map(function(k){ var s=db.sessions[k], n=Object.keys(s.vas).length;
+    return "<li><b>"+s.id+" "+s.visit+"</b> – angelegt "+s.created.slice(0,16)+", "+n+"/8 NRS "+
+      "<button class='btn light' data-open='"+k+"'>Öffnen</button> <button class='btn danger' data-del='"+k+"'>Löschen</button></li>"; }).join("");
+}
+document.getElementById("sessList").addEventListener("click", function(e){
+  var o=e.target.dataset.open, d=e.target.dataset.del;
+  if(o){ var s=db.sessions[o]; pidEl.value=s.id; visitEl.value=s.visit; db.last=o; save(); renderAll(); toast(s.id+" "+s.visit+" geöffnet"); }
+  if(d && confirm("Sitzung "+d+" wirklich vom iPad löschen? Vorher exportiert?")){ delete db.sessions[d]; save(); renderSessions(); renderAll(); }
+});
+
+function toast(t){ var el=document.getElementById("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(function(){ el.classList.remove("show"); }, 2200); }
+
+function renderAll(){ renderVAS(); renderBE(); }
+
+/* ---------- Start ---------- */
+load(); buildVAS();
+iniEl.value=db.ini||""; setRoleButtons();
+if(db.last && db.sessions[db.last]){ pidEl.value=db.sessions[db.last].id; visitEl.value=db.sessions[db.last].visit; }
+renderAll();
+/* Offline-Modus: speichert die Seite auf dem iPad */
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").then(function(){
+    return navigator.serviceWorker.ready;
+  }).then(function(){ var o=document.getElementById("offl"); if(o){ o.textContent="✓ offline bereit"; } }).catch(function(){});
+}
+})();
+</script>
+</body>
+</html>
