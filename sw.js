@@ -1,5 +1,5 @@
 // LIME NRS – Offline-Speicher. Bei jeder neuen Version die Nummer erhöhen.
-var CACHE = "lime-nrs-v1";
+var CACHE = "lime-nrs-v3";
 var FILES = ["./", "./index.html", "./manifest.json", "./icon-180.png", "./icon-512.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));

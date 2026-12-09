@@ -83,7 +83,7 @@
 <div id="storeWarn" class="hidden">Achtung: Der Browser kann gerade nicht speichern. Bitte Daten sofort exportieren und Papierbogen nutzen.</div>
 <header>
   <h1>LIME · Modul B</h1><span id="offl" style="font-size:12px;opacity:.7"></span>
-  <div><label for="pid">Proband</label><input id="pid" placeholder="LM-001" autocomplete="off"></div>
+  <div><label for="pid">Proband</label><b id="pref" style="font-size:16px;margin-right:2px">LM-1</b><input id="pid" placeholder="023" maxlength="3" inputmode="numeric" pattern="[0-9]*" autocomplete="off" style="width:70px"> <button id="pilotBtn" type="button" style="font-size:14px;padding:6px 10px;border-radius:6px;border:0;margin-left:6px;background:#454b52;color:#fff">Pilot</button></div>
   <div><label for="visit">Visite</label>
     <select id="visit"><option value="V2">V2</option><option value="V3">V3</option></select></div>
   <div class="roles" id="roles">
@@ -144,14 +144,14 @@ var ITEMS = [
   {k:"hunger", t:"Hungrig",                  a:"0 = gar nicht … 100 = sehr stark"},
   {k:"durst",  t:"Durstig",                  a:"0 = gar nicht … 100 = sehr stark"}
 ];
-var VAS_PLAN = {1:"ca. 09.05",2:"09.50",3:"nach BE nüchtern",4:"nach BE 5'",5:"nach BE 35'",6:"nach BE 65'",7:"nach BE 100'",8:"nach BE 145'"};
+var VAS_PLAN = {1:"ca. 08.55",2:"ca. 09.40",3:"nach BE nüchtern",4:"nach BE 5'",5:"nach BE 35'",6:"nach BE 65'",7:"nach BE 95'",8:"nach BE 140'"};
 var BES = [
   {k:"n",   name:"BE nüchtern", off:null},
   {k:"5",   name:"BE 5'",   off:5},
   {k:"35",  name:"BE 35'",  off:35},
   {k:"65",  name:"BE 65'",  off:65},
-  {k:"100", name:"BE 100'", off:100},
-  {k:"145", name:"BE 145'", off:145}
+  {k:"95",  name:"BE 95'",  off:95},
+  {k:"140", name:"BE 140'", off:140}
 ];
 var PLAN_END = "10:05";
 
@@ -168,17 +168,27 @@ function toMin(hm){ if(!hm) return null; var p=hm.split(":"); return (+p[0])*60+
 function toHM(m){ m=((m%1440)+1440)%1440; return pad(Math.floor(m/60))+":"+pad(m%60); }
 function dot(hm){ return hm ? hm.replace(":",".") : "–"; }
 
-function sessKey(){ var id=pidEl.value.trim().toUpperCase(); return id ? id+"_"+visitEl.value : ""; }
+var pilot=false;
+function prefix(){ return pilot ? "PILOT-" : "LM-1"; }
+function pid(){ var d=pidEl.value.replace(/[^0-9]/g,""); return d.length===3 ? prefix()+d : ""; }
+function setPilot(on){ pilot=!!on; document.getElementById("pref").textContent=prefix();
+  var b=document.getElementById("pilotBtn"); b.style.background=pilot?"#c98a1b":"#454b52"; b.textContent=pilot?"Pilot AN":"Pilot";
+  document.querySelector("header").style.background=pilot?"#7a4f06":""; }
+function setPid(id){ id=id||"";
+  if(/^PILOT-[0-9]{3}$/.test(id)){ setPilot(true); pidEl.value=id.slice(6); }
+  else if(/^LM-1[0-9]{3}$/.test(id)){ setPilot(false); pidEl.value=id.slice(4); }
+  else { pidEl.value=""; } }
+function sessKey(){ var id=pid(); return id ? id+"_"+visitEl.value : ""; }
 function sess(create){
   var k = sessKey(); if(!k) return null;
   if(!db.sessions[k] && create){
-    db.sessions[k] = {id:pidEl.value.trim().toUpperCase(), visit:visitEl.value, created:nowISO(), vas:{}, drink:{}, be:{}};
+    db.sessions[k] = {id:pid(), visit:visitEl.value, created:nowISO(), vas:{}, drink:{}, be:{}};
   }
   return db.sessions[k] || null;
 }
 function who(){ return {role:db.role||"", ini:(iniEl.value||"").trim().toUpperCase()}; }
 function needWho(){
-  if(!sessKey()){ toast("Bitte zuerst Probanden-ID eintragen"); pidEl.focus(); return false; }
+  if(!sessKey()){ toast("Bitte die drei Ziffern der Probanden-ID eintragen (LM-1…)"); pidEl.focus(); return false; }
   if(!db.role){ toast("Bitte Rolle wählen (Studienärztin / Scannercomputer)"); return false; }
   return true;
 }
@@ -190,6 +200,8 @@ document.getElementById("roles").addEventListener("click", function(e){
   var r=e.target.dataset.role; if(!r) return; db.role=r; save(); setRoleButtons();
 });
 iniEl.addEventListener("input", function(){ db.ini=iniEl.value; save(); });
+document.getElementById("pilotBtn").addEventListener("click", function(){ setPilot(!pilot); db.last=sessKey(); save(); renderAll(); if(pilot) toast("Pilotmodus: IDs beginnen mit PILOT-"); });
+pidEl.addEventListener("input", function(){ var v=pidEl.value.replace(/[^0-9]/g,"").slice(0,3); if(v!==pidEl.value) pidEl.value=v; });
 pidEl.addEventListener("change", function(){ db.last=sessKey(); save(); renderAll(); });
 visitEl.addEventListener("change", function(){ db.last=sessKey(); save(); renderAll(); });
 
@@ -226,7 +238,7 @@ function buildVAS(){
 grid.addEventListener("input", function(e){
   var el=e.target; if(el.tagName!=="INPUT") return;
   if(el.classList.contains("wini")){
-    if(!sessKey()){ toast("Bitte zuerst Probanden-ID eintragen"); el.value=""; return; }
+    if(!sessKey()){ toast("Bitte die drei Ziffern der Probanden-ID eintragen (LM-1…)"); el.value=""; return; }
     var sw=sess(true), rw=sw.vas[el.dataset.n]=sw.vas[el.dataset.n]||{items:{}};
     rw.ini=el.value.trim().toUpperCase(); save(); renderMeta(el.dataset.n); return;
   }
@@ -243,7 +255,7 @@ grid.addEventListener("input", function(e){
 grid.addEventListener("click", function(e){
   var b=e.target;
   if(b.dataset.r){
-    if(!sessKey()){ toast("Bitte zuerst Probanden-ID eintragen"); return; }
+    if(!sessKey()){ toast("Bitte die drei Ziffern der Probanden-ID eintragen (LM-1…)"); return; }
     var nn=b.parentNode.dataset.n, sr=sess(true), rr=sr.vas[nn]=sr.vas[nn]||{items:{}};
     rr.role=b.dataset.r; save(); renderVAS(); return;
   }
@@ -421,7 +433,7 @@ function renderSessions(){
 }
 document.getElementById("sessList").addEventListener("click", function(e){
   var o=e.target.dataset.open, d=e.target.dataset.del;
-  if(o){ var s=db.sessions[o]; pidEl.value=s.id; visitEl.value=s.visit; db.last=o; save(); renderAll(); toast(s.id+" "+s.visit+" geöffnet"); }
+  if(o){ var s=db.sessions[o]; setPid(s.id); visitEl.value=s.visit; db.last=o; save(); renderAll(); toast(s.id+" "+s.visit+" geöffnet"); }
   if(d && confirm("Sitzung "+d+" wirklich vom iPad löschen? Vorher exportiert?")){ delete db.sessions[d]; save(); renderSessions(); renderAll(); }
 });
 
@@ -432,7 +444,7 @@ function renderAll(){ renderVAS(); renderBE(); }
 /* ---------- Start ---------- */
 load(); buildVAS();
 iniEl.value=db.ini||""; setRoleButtons();
-if(db.last && db.sessions[db.last]){ pidEl.value=db.sessions[db.last].id; visitEl.value=db.sessions[db.last].visit; }
+if(db.last && db.sessions[db.last]){ setPid(db.sessions[db.last].id); visitEl.value=db.sessions[db.last].visit; }
 renderAll();
 /* Offline-Modus: speichert die Seite auf dem iPad */
 if("serviceWorker" in navigator){
